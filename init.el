@@ -503,6 +503,23 @@
   :ensure t
   :defer t)
 
+;;;; Terminal emulator
+;; ghostel (Ghostty's terminal engine): best rendering for TUIs like Claude Code.
+;; C-c t opens or switches to a terminal; C-c T opens another one.
+(use-package ghostel
+  :ensure t
+  :bind (("C-c t" . ghostel)
+         ("C-c T" . ghostel-new))
+  :init
+  ;; its native module is downloaded per machine on first use; keep it out of
+  ;; elpa/ (git-ignored) so package upgrades don't replace it while loaded
+  (setq ghostel-module-directory (expand-file-name "ghostel/" user-emacs-directory)
+        ghostel-module-auto-install 'download)
+  :config
+  ;; keys that stay with Emacs instead of going to the shell
+  (setopt ghostel-keymap-exceptions
+          (append ghostel-keymap-exceptions '("M-o" "C-`"))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Start emacs server + load Org-Mode config
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
