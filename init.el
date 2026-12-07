@@ -13,11 +13,11 @@
 (load custom-file 'noerror 'nomessage)
 
 ;;;; Performance
-;; GC every 20MB allocated instead of the 0.8MB default
+;; GC at 20MB vs the 0.8MB default
 (setq gc-cons-threshold 20000000)
 
 ;;;; Packages
-;; Compile any elpa packages that need it. Supress upstream code warnings.
+;; Compile elpa packages if needed.
 (defvar byte-compile-warnings)
 (defvar warning-minimum-level)
 (defvar warning-minimum-log-level)
@@ -27,11 +27,8 @@
   (pcase-dolist (`(,_ ,desc) package-alist)
     (unless (directory-files (package-desc-dir desc) nil "\\.elc\\'")
       (package-recompile desc))))
-;; native compilation runs later in the background; log warnings to
-;; *Async-native-compile-log* instead of popping up *Warnings*
 (setopt native-comp-async-report-warnings-errors 'silent)
 ;; prefer GNU/NonGNU ELPA when a package is in more than one archive
-;; (use-package's :ensure loads package.el anyway)
 (require 'package)
 (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
 (setq package-archive-priorities '(("gnu" . 3) ("nongnu" . 2) ("melpa" . 1)))
@@ -58,7 +55,6 @@
       confirm-kill-emacs #'y-or-n-p)
 (column-number-mode 1)
 (set-face-attribute 'default nil :family "Menlo" :height 180)
-;; unspecified = use the frame background
 (set-face-attribute 'fringe nil :background 'unspecified)
 
 ;;;; Mode line
@@ -81,8 +77,7 @@
 (cua-mode 1)
 
 ;;;; Notifications
-;; macOS Notification Center (brew install terminal-notifier); clicking it
-;; brings Emacs forward. Falls back to the echo area.
+;; be sure to `brew install terminal-notifier`
 (defun jcs:notify (title message)
   "Show MESSAGE titled TITLE as a macOS notification."
   (if-let* ((notifier (executable-find "terminal-notifier")))
@@ -100,14 +95,14 @@
 (keymap-global-set "C-<escape>" #'top-level)
 ;; quit deliberately, via M-x save-buffers-kill-emacs
 (keymap-global-unset "C-x C-c")
-;; keys I hit by accident (C-x C-q read-only, C-x . fill prefix, M-` menu bar)
+;; unbind keys I hit by accident that do things I don't use often
 (keymap-global-unset "C-x C-q")
 (keymap-global-unset "<f2>")
 (keymap-global-unset "C-x .")
 (keymap-global-unset "M-`")
-;; muscle memory: Cmd-s saves; replaces the M-s search prefix
+;; muscle memory: Cmd-s saves. Replaces the M-s search prefix
 (keymap-global-set "M-s" #'save-buffer)
-;; ...so the search prefix (occur, symbol at point, highlight) moves to C-c s
+;; ...so set the search prefix to C-c s
 (keymap-global-set "C-c s" search-map)
 (keymap-global-set "C-z" #'undo)
 
@@ -117,7 +112,7 @@
       ns-alternate-modifier 'meta)
 
 ;;;; Jumping
-;; C-. then a character: jump to any word starting with it (ace-jump style)
+;; C-. then a character, jump to any word starting with it (ace-jump style)
 (use-package avy
   :ensure t
   :bind ("C-." . avy-goto-word-1))
@@ -127,7 +122,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;;;; Completion
-;; fido = flex matching, case-insensitive; savehist keeps M-x history sorting across restarts
+;; fido = flex matching, case-insensitive
+;; savehist keeps M-x history + sorting across restarts
 (require 'icomplete)
 (require 'recentf)
 (fido-vertical-mode 1)
@@ -511,14 +507,71 @@
   :bind (("C-c t" . ghostel)
          ("C-c T" . ghostel-new))
   :init
-  ;; its native module is downloaded per machine on first use; keep it out of
-  ;; elpa/ (git-ignored) so package upgrades don't replace it while loaded
+  ;; native module is downloaded per machine on first use; keep it in a
+  ;; git-ignored directory so it doesn't get clobbered.
   (setq ghostel-module-directory (expand-file-name "ghostel/" user-emacs-directory)
         ghostel-module-auto-install 'download)
   :config
-  ;; keys that stay with Emacs instead of going to the shell
+  ;; keys that stay with Emacs vs going to the shell
   (setopt ghostel-keymap-exceptions
-          (append ghostel-keymap-exceptions '("M-o" "C-`"))))
+          (append ghostel-keymap-exceptions '("M-o" "C-`")))
+
+  ;; name buffers *ghostel: TITLE* from the terminal title, unless a title
+  ;; has been pinned with C-c C-r (programs like Claude reset it constantly)
+  (defvar-local my/ghostel-pinned-title nil)
+
+  (defun my/ghostel-buffer-name (title)
+    (ghostel-buffer-name-by-title (or my/ghostel-pinned-title title)))
+
+  (setopt ghostel-buffer-name-function #'my/ghostel-buffer-name)
+
+  (defun my/ghostel-set-title (title)
+    "Pin this terminal's buffer name to TITLE; empty TITLE unpins it."
+    (interactive (list (read-string "Title (empty to unpin): "
+                                    nil nil my/ghostel-pinned-title)))
+    (setq my/ghostel-pinned-title (and (not (string-empty-p title)) title))
+    (ghostel-update-buffer-name))
+
+  (keymap-set ghostel-mode-map "C-c C-r" #'my/ghostel-set-title)
+
+  ;; CUA's C-RET rectangle key outranks mode keymaps; drop it in ghostel
+  ;; buffers so C-RET reaches the terminal (e.g. Claude's send-now)
+  (with-eval-after-load 'cua-base
+    (keymap-set cua-global-keymap "C-<return>"
+                `(menu-item "" cua-set-rectangle-mark
+                            :filter ,(lambda (cmd)
+                                       (unless (derived-mode-p 'ghostel-mode)
+                                         cmd)))))
+
+  ;; full-screen TUIs e.g. Claude own their scrollback and only scroll on
+  ;; mouse-wheel events. Change M-v / C-v to act like mouse wheel.
+  ;; NOTE: uses internal ghostel--mouse-event so might break on future upgrades
+  (defvar my/ghostel-scroll-ticks 5
+    "Wheel ticks sent per M-v / C-v in a mouse-tracking ghostel terminal.")
+
+  (defun my/ghostel--wheel (button fallback)
+    (if (and ghostel--term (ghostel--mouse-tracking-p ghostel--term))
+        (let ((row (/ (window-body-height) 2))
+              (col (/ (window-body-width) 2)))
+          (dotimes (_ my/ghostel-scroll-ticks)
+            (ghostel--mouse-event ghostel--term 0 button row col 0)))
+      (call-interactively fallback)))
+
+  (defun my/ghostel-wheel-up ()
+    (interactive)
+    (my/ghostel--wheel 4 #'scroll-down-command))
+
+  (defun my/ghostel-wheel-down ()
+    (interactive)
+    (my/ghostel--wheel 5 #'scroll-up-command))
+
+  ;; ghostel rebuilds this keymap in place whenever the exceptions change,
+  ;; which would drop bindings added only once
+  (defun my/ghostel-bind-wheel-keys (&rest _)
+    (keymap-set ghostel-semi-char-mode-map "M-v" #'my/ghostel-wheel-up)
+    (keymap-set ghostel-semi-char-mode-map "C-v" #'my/ghostel-wheel-down))
+  (advice-add 'ghostel--rebuild-semi-char-keymap :after #'my/ghostel-bind-wheel-keys)
+  (my/ghostel-bind-wheel-keys))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Start emacs server + load Org-Mode config
