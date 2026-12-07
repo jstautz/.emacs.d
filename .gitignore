@@ -12,6 +12,7 @@
 # Runtime state
 /auto-save-list/
 /bookmarks
+/bookmarks.eld
 /recentf
 /recentf.eld
 *~
@@ -22,6 +23,7 @@
 /url/
 /eshell/
 /multisession/
+/persist/
 /tree-sitter/
 /ghostel/
 /projects

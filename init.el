@@ -262,6 +262,25 @@
 (keymap-global-set "C-M-<up>" #'enlarge-window)
 (keymap-global-set "C-M-<down>" #'shrink-window)
 
+;;;; Saved layouts
+;; activities: named window layouts, each in its own tab, kept across restarts
+(use-package activities
+  :ensure t
+  :init
+  (activities-mode)
+  (activities-tabs-mode)
+  ;; edebug's C-x C-a bindings in elisp buffers would shadow these
+  (setq edebug-inhibit-emacs-lisp-mode-bindings t)
+  :bind (("C-x C-a C-n" . activities-new)
+         ("C-x C-a C-d" . activities-define)
+         ("C-x C-a C-a" . activities-resume)
+         ("C-x C-a C-s" . activities-suspend)
+         ("C-x C-a C-k" . activities-kill)
+         ("C-x C-a RET" . activities-switch)
+         ("C-x C-a b"   . activities-switch-buffer)
+         ("C-x C-a g"   . activities-revert)
+         ("C-x C-a l"   . activities-list)))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Files
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
