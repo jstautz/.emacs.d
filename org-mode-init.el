@@ -147,6 +147,10 @@ Each \"- \" bullet becomes one tab per two spaces of indentation."
 (setq org-default-notes-file (concat jcs:writing-dir "01 - Composting/journals/journal.txt"))
 (keymap-global-set "C-c c" #'org-capture)
 
+;; load lisp/secrets.el.gpg unless on work laptop
+(unless (equal (system-name) "JF6J6GDW62")
+  (require 'secrets))
+
 ;;;; Refile & archive
 (setq org-refile-targets `((,(concat jcs:org-dir "todo.org") :maxlevel . 3)
                            (,(concat jcs:org-dir "someday_maybe.org") :maxlevel . 3)
