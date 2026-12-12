@@ -269,6 +269,8 @@
   :init
   (activities-mode)
   (activities-tabs-mode)
+  ;; tab bar in the default font instead of the proportional system one
+  (set-face-attribute 'tab-bar nil :inherit 'default)
   ;; edebug's C-x C-a bindings in elisp buffers would shadow these
   (setq edebug-inhibit-emacs-lisp-mode-bindings t)
   :bind (("C-x C-a C-n" . activities-new)
