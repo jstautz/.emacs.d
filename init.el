@@ -381,7 +381,7 @@
 ;; needs `brew install aspell'; flyspell stays off until it's on PATH
 (setopt ispell-program-name "aspell"
         ispell-dictionary "en_CA")
-(setq ispell-personal-dictionary "~/Dropbox/.spell.en.pws")
+(setq ispell-personal-dictionary "~/.spell.en.pws")
 (when (executable-find "aspell")
   (add-hook 'text-mode-hook #'flyspell-mode))
 (use-package flyspell
