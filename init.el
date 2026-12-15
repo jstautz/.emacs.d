@@ -377,8 +377,6 @@
   :init
   (setq-default visual-fill-column-center-text t))
 
-;; M-x unfill-paragraph is built in as of Emacs 31
-
 ;;;; Spelling
 ;; needs `brew install aspell'; flyspell stays off until it's on PATH
 (setopt ispell-program-name "aspell"
@@ -403,6 +401,54 @@
   ;; dropping a file opens it instead of inserting a link
   (setopt markdown-yank-dnd-method 'open)
   (setopt markdown-list-indent-width 2))
+
+;;;; Offline writing
+(require 'subr-x)
+
+(defvar jcs:writing-wifi-script (expand-file-name "~/bin/wifi-toggle")
+  "Wi-Fi power control script.")
+
+(defvar jcs:writing-activity-name "Writing"
+  "Activity to resume when entering writing mode.")
+
+(defun jcs:writing-check ()
+  "Return the writing activity, or signal a user error if it is missing."
+  (require 'activities)
+  (or (activities-named jcs:writing-activity-name)
+      (user-error "Arrange your draft and run M-x activities-define RET %s first"
+                  jcs:writing-activity-name)))
+
+(defun jcs:writing-layout ()
+  "Resume the writing activity and focus its frame."
+  (interactive)
+  (activities-resume (jcs:writing-check))
+  (select-frame-set-input-focus (selected-frame))
+  (message "Writing activity resumed"))
+
+(defun jcs:writing--wifi (state)
+  "Set Wi-Fi to STATE using the shell utility."
+  (unless (file-executable-p jcs:writing-wifi-script)
+    (user-error "Missing executable: %s" jcs:writing-wifi-script))
+  (with-temp-buffer
+    (unless (equal 0 (call-process jcs:writing-wifi-script nil '(t t) nil
+                                   (concat "--" state)))
+      (user-error "Wi-Fi change failed: %s" (string-trim (buffer-string))))))
+
+(defun jcs:writing-start ()
+  "Turn Wi-Fi off and resume the writing activity.
+Repeated calls keep Wi-Fi off.  Use `jcs:writing-stop' to go online."
+  (interactive)
+  (jcs:writing-check)
+  (jcs:writing--wifi "off")
+  (jcs:writing-layout)
+  (message "Writing mode: Wi-Fi off"))
+
+(defun jcs:writing-stop ()
+  "Turn Wi-Fi on, leaving the draft and layout open.
+This does not save manuscript buffers; use the usual save commands."
+  (interactive)
+  (jcs:writing--wifi "on")
+  (message "Wi-Fi on; writing layout left open"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Code
