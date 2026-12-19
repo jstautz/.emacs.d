@@ -183,6 +183,8 @@ Each \"- \" bullet becomes one tab per two spaces of indentation."
 (setq org-agenda-include-diary t
       org-agenda-skip-deadline-if-done t
       org-agenda-skip-scheduled-if-done t
+      ;; start + due = "do it in this window": no deadline warning before the start date
+      org-agenda-skip-deadline-prewarning-if-scheduled 'pre-scheduled
       org-agenda-skip-unavailable-files t
       org-agenda-sorting-strategy '((agenda todo-state-down time-up priority-down)
                                     (todo todo-state-down priority-down)
